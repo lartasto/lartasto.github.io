@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OMAR | The Chronicle</title>
+<meta name="theme-color" content="#050403">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#050403;color:#e9d8a6;font-family:Georgia,'Times New Roman',serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.85) 100%)}
+#gate{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#050403;text-align:center;padding:24px;cursor:pointer;transition:opacity 1.6s}
+#gate .sig{font-size:14px;letter-spacing:.5em;color:#a88b4a;margin-bottom:28px}
+#gate h2{font-weight:400;font-size:clamp(22px,6vw,34px);letter-spacing:.12em;color:#f3e2b0}
+#gate .btn{margin-top:40px;border:1px solid #c9a227;padding:16px 34px;letter-spacing:.35em;font-size:13px;color:#f3e2b0;animation:pulse 2s infinite}
+#gate small{margin-top:22px;color:#6f6038;font-size:12px;letter-spacing:.15em}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 rgba(201,162,39,0)}50%{box-shadow:0 0 28px rgba(201,162,39,.55)}}
+#stage{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;pointer-events:none}
+#line{font-size:clamp(20px,5.6vw,38px);line-height:1.5;max-width:900px;letter-spacing:.06em;opacity:0;transition:opacity 1.6s,transform 3s;transform:scale(.96);text-shadow:0 0 18px rgba(201,162,39,.35)}
+#line.on{opacity:1;transform:scale(1)}
+#line em{font-style:normal;color:#ffd75e}
+#name{font-size:clamp(74px,26vw,260px);font-weight:700;letter-spacing:.08em;line-height:1;opacity:0;transform:scale(1.25);transition:opacity 2.2s,transform 4s cubic-bezier(.1,.7,.2,1);background:linear-gradient(180deg,#fff3c4 0%,#ffd75e 35%,#b8860b 70%,#6b4a05 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 22px rgba(255,200,60,.55))}
+#name.on{opacity:1;transform:scale(1)}
+#sub{margin-top:18px;font-size:clamp(12px,3.4vw,20px);letter-spacing:.5em;color:#c9a227;opacity:0;transition:opacity 2s}
+#sub.on{opacity:1}
+#mute{position:fixed;right:14px;top:calc(14px + env(safe-area-inset-top));z-index:20;background:rgba(0,0,0,.5);border:1px solid #6f6038;color:#e9d8a6;padding:8px 12px;font:12px Georgia,serif;letter-spacing:.15em;display:none}
+#again{position:fixed;bottom:calc(26px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:20;background:none;border:1px solid #c9a227;color:#f3e2b0;padding:12px 26px;font:13px Georgia,serif;letter-spacing:.3em;display:none}
+.bar{position:fixed;left:0;right:0;height:9vh;background:#000;z-index:6;pointer-events:none}
+#b1{top:0}#b2{bottom:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vig"></div>
+<div class="bar" id="b1"></div><div class="bar" id="b2"></div>
+<div id="stage"><div id="line"></div><div id="name">OMAR</div><div id="sub">THE NAME THAT ECHOES</div></div>
+<button id="mute">SOUND ON</button>
+<button id="again">REPLAY THE LEGEND</button>
+<div id="gate"><div class="sig">&#9884; &#9876; &#9884;</div><h2>A LEGEND IS ABOUT TO BE TOLD</h2><div class="btn">TAP TO BEGIN</div><small>sound on, volume up</small></div>
+<script>
+(function(){
+var cv=document.getElementById('c'),cx=cv.getContext('2d'),W,H,DPR=Math.min(window.devicePixelRatio||1,2);
+function size(){W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0)}
+size();addEventListener('resize',size);
+var P=[],i;for(i=0;i<110;i++)P.push({x:Math.random(),y:Math.random(),z:Math.random(),s:Math.random()*2+.4});
+var energy=0,glow=0;
+function draw(){
+ cx.fillStyle='rgba(5,4,3,.28)';cx.fillRect(0,0,W,H);
+ var g=cx.createRadialGradient(W/2,H*.62,0,W/2,H*.62,H*.8);
+ g.addColorStop(0,'rgba(120,70,10,'+(.18+glow*.35)+')');g.addColorStop(1,'rgba(0,0,0,0)');
+ cx.fillStyle=g;cx.fillRect(0,0,W,H);
+ for(var k=0;k<P.length;k++){var p=P[k];p.y-=(.0006+p.z*.0016)*(1+energy*3);if(p.y<-.02){p.y=1.02;p.x=Math.random()}
+  cx.globalAlpha=.25+p.z*.7;cx.fillStyle=p.z>.6?'#ffd75e':'#c98a2b';cx.beginPath();cx.arc(p.x*W+Math.sin(p.y*9+k)*6,p.y*H,p.s*(1+energy*1.2),0,6.283);cx.fill()}
+ cx.globalAlpha=1;energy*=.93;glow*=.96;requestAnimationFrame(draw)}
+draw();
+
+var AC,master,verb,muted=false,playing=false,timers=[],step=0,nextT=0,sched=null;
+var BPM=76,BEAT=60/BPM;
+function mkVerb(){var len=AC.sampleRate*3.2,b=AC.createBuffer(2,len,AC.sampleRate);for(var c=0;c<2;c++){var d=b.getChannelData(c);for(var n=0;n<len;n++)d[n]=(Math.random()*2-1)*Math.pow(1-n/len,2.6)}var cv=AC.createConvolver();cv.buffer=b;return cv}
+function hz(m){return 440*Math.pow(2,(m-69)/12)}
+function tone(type,f,t,dur,vol,opt){opt=opt||{};var o=AC.createOscillator(),g=AC.createGain(),fl=AC.createBiquadFilter();o.type=type;o.frequency.value=f;if(opt.det)o.detune.value=opt.det;fl.type='lowpass';fl.frequency.setValueAtTime(opt.f0||1400,t);if(opt.f1)fl.frequency.linearRampToValueAtTime(opt.f1,t+dur);
+ var a=opt.a||.05;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+a);g.gain.setValueAtTime(vol,t+Math.max(a,dur-(opt.r||.3)));g.gain.linearRampToValueAtTime(0,t+dur);
+ o.connect(fl);fl.connect(g);g.connect(master);if(opt.wet){var w=AC.createGain();w.gain.value=opt.wet;g.connect(w);w.connect(verb)}o.start(t);o.stop(t+dur+.05)}
+function drum(t,f,vol,dur){var o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(f*2.2,t);o.frequency.exponentialRampToValueAtTime(f,t+.12);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(master);var w=AC.createGain();w.gain.value=.5;g.connect(w);w.connect(verb);o.start(t);o.stop(t+dur+.05);
+ var n=AC.createBufferSource(),nb=AC.createBuffer(1,AC.sampleRate*.2,AC.sampleRate),d=nb.getChannelData(0);for(var q=0;q<d.length;q++)d[q]=(Math.random()*2-1)*Math.pow(1-q/d.length,3);n.buffer=nb;var ng=AC.createGain();ng.gain.value=vol*.35;var nf=AC.createBiquadFilter();nf.type='lowpass';nf.frequency.value=900;n.connect(nf);nf.connect(ng);ng.connect(master);n.start(t)}
+// D minor epic loop: Dm | Bb | F | C  (8 bars, 4 beats, each chord 2 bars)
+var CH=[[50,57,62,65],[46,53,58,62],[53,57,60,65],[48,55,60,64]];
+var ROOT=[38,34,41,36];
+// original horn melody (MIDI), per chord: [beat offset, note, length in beats]
+var MEL=[
+ [[0,74,2],[2,77,1],[3,76,1],[4,74,2],[6,72,1],[7,74,1]],
+ [[0,70,2],[2,74,1],[3,72,1],[4,70,2],[6,69,1],[7,70,1]],
+ [[0,72,2],[2,77,1],[3,79,1],[4,81,3],[7,79,1]],
+ [[0,76,2],[2,74,1],[3,72,1],[4,74,4]]
+];
+function bar(sec,t){
+ var ch=CH[sec%4],r=ROOT[sec%4],b=sec>=0,i,j,mel=MEL[sec%4],big=Math.floor(sec/4)>=1;
+ var d=8*BEAT;
+ tone('sawtooth',hz(r),t,d,.16,{f0:300,f1:500,a:.6,r:1});
+ tone('sawtooth',hz(r-12),t,d,.12,{f0:200,a:.6,r:1});
+ for(j=0;j<ch.length;j++){tone('sawtooth',hz(ch[j]+12),t,d,.05,{det:-9,f0:900,f1:big?2600:1500,a:1.2,r:1.2,wet:.5});tone('sawtooth',hz(ch[j]+12),t,d,.05,{det:9,f0:900,f1:big?2600:1500,a:1.2,r:1.2,wet:.5});}
+ // choir-ish: triangle + sine on the chord, high
+ for(j=1;j<ch.length;j++)tone('triangle',hz(ch[j]+24),t,d,big?.05:.03,{f0:2200,a:1.5,r:1.5,wet:.9});
+ // drums
+ for(i=0;i<8;i++){var tt=t+i*BEAT;
+  if(i%4===0){drum(tt,52,.9,.7)}
+  if(i%4===2&&(big||sec>0)){drum(tt,66,.55,.5)}
+  if(big){drum(tt+BEAT*.5,60,.28,.3)}
+  if(i===7&&sec%2===1){drum(tt+BEAT*.5,70,.5,.3);drum(tt+BEAT*.75,70,.55,.3)}}
+ // arpeggio ostinato
+ for(i=0;i<16;i++){var n=ch[i%4]+12*(1+(i%8>3?1:0));tone('triangle',hz(n),t+i*BEAT*.5,BEAT*.5,.06,{f0:2500,a:.01,r:.2,wet:.4})}
+ // horn melody
+ if(sec>=2){for(i=0;i<mel.length;i++){var m=mel[i];tone('sawtooth',hz(m[1]),t+m[0]*BEAT,m[2]*BEAT*.97,.1,{f0:700,f1:2200,a:.12,r:.2,wet:.7});tone('sawtooth',hz(m[1]-12),t+m[0]*BEAT,m[2]*BEAT*.97,.07,{f0:500,f1:1400,a:.12,r:.2,wet:.4});}}
+ var ev=sec;setTimeout(function(){energy=1;glow=1},Math.max(0,(t-AC.currentTime)*1000))
+}
+function pump(){if(!playing)return;while(nextT<AC.currentTime+1.5){bar(step,nextT);nextT+=8*BEAT;step++}}
+function startMusic(){
+ if(!AC){var C=window.AudioContext||window.webkitAudioContext;AC=new C();master=AC.createGain();master.gain.value=.8;var comp=AC.createDynamicsCompressor();master.connect(comp);comp.connect(AC.destination);verb=mkVerb();var vg=AC.createGain();vg.gain.value=.5;verb.connect(vg);vg.connect(comp)}
+ if(AC.state==='suspended')AC.resume();
+ playing=true;step=0;nextT=AC.currentTime+.2;pump();sched=setInterval(pump,250)}
+function stopMusic(){playing=false;clearInterval(sched)}
+
+var $=function(id){return document.getElementById(id)};
+var SCRIPT=[
+ ['Before the first dawn, <em>the world was quiet.</em>',4200],
+ ['Empires rose from the sand. <em>Empires fell.</em>',4200],
+ ['Kings wrote their names on stone,<br>and the wind erased them.',4600],
+ ['But once in a generation,<br>a name refuses to fade.',4600],
+ ['Carried by caravans across the desert.<br>Sung by the sea.',4600],
+ ['Spoken in the courts of the old world.<br>Whispered by the stars.',4600],
+ ['Not a title. Not a crown.<br><em>A destiny.</em>',4800],
+ ['Rise.',3200]
+];
+function run(){
+ var line=$('line'),nm=$('name'),sb=$('sub');line.className='';nm.className='';sb.className='';$('again').style.display='none';
+ var t=1200,k;
+ SCRIPT.forEach(function(s){timers.push(setTimeout(function(){line.className='';setTimeout(function(){line.innerHTML=s[0];line.className='on'},900)},t));t+=s[1]});
+ timers.push(setTimeout(function(){line.className='';energy=1.5;glow=1.5},t));
+ timers.push(setTimeout(function(){nm.className='on';energy=2;glow=2},t+1400));
+ timers.push(setTimeout(function(){sb.className='on'},t+4200));
+ timers.push(setTimeout(function(){line.innerHTML='Written in gold.<br>Remembered for ever.';line.className='on';line.style.marginTop='28px'},t+8000));
+ timers.push(setTimeout(function(){$('again').style.display='block'},t+11000))}
+function begin(){
+ $('gate').style.opacity=0;setTimeout(function(){$('gate').style.display='none'},1700);
+ $('mute').style.display='block';
+ try{startMusic()}catch(e){}
+ run()}
+$('gate').addEventListener('click',begin);
+$('mute').addEventListener('click',function(){muted=!muted;master.gain.value=muted?0:.8;this.textContent=muted?'SOUND OFF':'SOUND ON'});
+$('again').addEventListener('click',function(){timers.forEach(clearTimeout);timers=[];$('line').style.marginTop='0';stopMusic();try{startMusic()}catch(e){}run()});
+document.addEventListener('visibilitychange',function(){if(!AC)return;if(document.hidden)AC.suspend();else if(!muted)AC.resume()});
+})();
+</script>
+</body>
+</html>
